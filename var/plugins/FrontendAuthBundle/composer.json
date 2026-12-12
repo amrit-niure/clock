@@ -1,0 +1,13 @@
+{
+    "name": "job4online/kimai-frontend-auth-bundle",
+    "description": "Username and password login for the custom Kimai frontend: issues expiring API tokens",
+    "type": "kimai-plugin",
+    "version": "1.0.0",
+    "license": "proprietary",
+    "extra": {
+        "kimai": {
+            "require": 27400,
+            "name": "Frontend Auth"
+        }
+    }
+}

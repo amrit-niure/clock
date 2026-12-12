@@ -28,7 +28,10 @@
 /var/log/*
 /var/sessions/*
 /var/packages/*
-/var/plugins*
+/var/plugins/*
+!/var/plugins/.gitkeep
+# the Job4online frontend plugin (login, export, users and roles API, Company wording)
+!/var/plugins/FrontendAuthBundle/
 
 ###> symfony/framework-bundle ###
 /.env.local

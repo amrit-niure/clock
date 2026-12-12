@@ -1,0 +1,22 @@
+parameters:
+    # how long a token lives, in seconds
+    frontend_auth.token_ttl: 43200              # 12 hours
+    frontend_auth.remember_token_ttl: 2592000   # 30 days, when "keep me signed in" is ticked
+
+services:
+    _defaults:
+        autowire: true
+        autoconfigure: true
+        public: false
+        bind:
+            $userLimiter: '@limiter.frontend_login_user'
+            $ipLimiter: '@limiter.frontend_login_ip'
+            $tokenTtl: '%frontend_auth.token_ttl%'
+            $rememberTokenTtl: '%frontend_auth.remember_token_ttl%'
+
+    # registered so Kimai lists it under its plugins (it collects services tagged with PluginInterface)
+    KimaiPlugin\FrontendAuthBundle\FrontendAuthBundle: ~
+
+    KimaiPlugin\FrontendAuthBundle\Controller\:
+        resource: '../../Controller/'
+        tags: ['controller.service_arguments']

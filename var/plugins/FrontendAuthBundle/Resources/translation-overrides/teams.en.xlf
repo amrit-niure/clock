@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Job4online: Kimai calls them customers; we work for the owner's own companies. Loaded after Kimai's files, see FrontendAuthBundle.php. -->
+<xliff xmlns="urn:oasis:names:tc:xliff:document:1.2" version="1.2">
+  <file source-language="en" target-language="en" datatype="plaintext" original="teams.en.xlf">
+    <body>
+      <trans-unit id="j4o-teams-0" resname="teams.customer_access">
+        <source>teams.customer_access</source>
+        <target>Grant access to companies</target>
+      </trans-unit>
+      <trans-unit id="j4o-teams-1" resname="team.project_visibility_inherited">
+        <source>team.project_visibility_inherited</source>
+        <target>The project has limited access, because team permissions are set for the company.</target>
+      </trans-unit>
+      <trans-unit id="j4o-teams-2" resname="team.activity_visibility_inherited">
+        <source>team.activity_visibility_inherited</source>
+        <target>The activity has limited access, because team permissions are set for the project and/or company.</target>
+      </trans-unit>
+    </body>
+  </file>
+</xliff>

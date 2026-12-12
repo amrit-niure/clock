@@ -1,0 +1,3 @@
+frontend_auth:
+    resource: '../../Controller/'
+    type: attribute
