@@ -1,0 +1,51 @@
+services:
+  app:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+      target: prod
+      args:
+        BASE: apache
+        KIMAI: job4online-fork
+        TIMEZONE: Australia/Darwin
+    restart: unless-stopped
+    environment:
+      APP_ENV: prod
+      DATABASE_URL: mysql://kimai:${KI_MYSQL_PASSWORD}@db/kimai?charset=utf8mb4&serverVersion=10.11.0-MariaDB
+      TRUSTED_PROXIES: 127.0.0.1,172.16.0.0/12
+      APP_SECRET: ${KI_APP_SECRET}
+      MAILER_FROM: ${KI_MAILER_FROM:-admin@job4online.com.au}
+      MAILER_URL: ${KI_MAILER_URL:-null://null}
+      ADMINMAIL: ${KI_ADMINMAIL:-admin@job4online.com.au}
+      ADMINPASS: ${KI_ADMINPASS}
+      TZ: Australia/Darwin
+    volumes:
+      - kimai-data:/opt/kimai/var
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    image: mariadb:10.11
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: kimai
+      MYSQL_USER: kimai
+      MYSQL_PASSWORD: ${KI_MYSQL_PASSWORD}
+      MYSQL_ROOT_PASSWORD: ${KI_MYSQL_ROOT_PASSWORD}
+    volumes:
+      - mysql-data:/var/lib/mysql
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --innodb-buffer-pool-size=256M
+      - --innodb-flush-log-at-trx-commit=2
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "kimai", "-p${KI_MYSQL_PASSWORD}"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+volumes:
+  kimai-data:
+  mysql-data:

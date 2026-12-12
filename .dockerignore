@@ -32,6 +32,11 @@ var/invoices/*
 var/export/*
 var/packages/*
 var/plugins/*
+!var/plugins/
+!var/plugins/FrontendAuthBundle/
+!var/plugins/FrontendAuthBundle/**
+!var/plugins/AuditTrailBundle/
+!var/plugins/AuditTrailBundle/**
 var/templates/*
 !var/**/.gitkeep
 
