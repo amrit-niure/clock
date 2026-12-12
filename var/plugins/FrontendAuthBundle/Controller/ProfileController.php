@@ -4,6 +4,7 @@ namespace KimaiPlugin\FrontendAuthBundle\Controller;
 
 use App\Entity\Team;
 use App\Entity\User;
+use App\Form\Type\SkinType;
 use App\Form\Model\TotpActivation;
 use App\Model\Statistic\StatisticDate;
 use App\Repository\Query\TimesheetStatisticQuery;
@@ -42,6 +43,73 @@ final class ProfileController
         private readonly UserPasswordHasherInterface $passwordHasher,
         private readonly ValidatorInterface $validator,
     ) {
+    }
+
+    /**
+     * The custom frontend's equivalent of Kimai's first-login wizard.
+     * The wizard state is kept in Kimai's internal __wizards__ preference so
+     * it follows the user across browsers and matches the classic frontend.
+     */
+    #[Route(path: '/api/frontend/wizard', name: 'frontend_wizard', methods: ['GET'])]
+    public function wizard(): JsonResponse
+    {
+        $me = $this->security->getUser();
+        if (!$me instanceof User) {
+            return $this->error(Response::HTTP_UNAUTHORIZED, 'Not signed in.');
+        }
+
+        return new JsonResponse([
+            'needsSetup' => !$me->hasSeenWizard('profile'),
+            'introComplete' => $me->hasSeenWizard('intro'),
+            'profileComplete' => $me->hasSeenWizard('profile'),
+            'values' => [
+                'timezone' => $me->getTimezone(),
+                'skin' => $me->getSkin(),
+            ],
+            'options' => [
+                'timezones' => \DateTimeZone::listIdentifiers(),
+                'skins' => [
+                    ['value' => 'auto', 'label' => 'Automatic'],
+                    ['value' => 'default', 'label' => 'Light'],
+                    ['value' => 'dark', 'label' => 'Dark'],
+                ],
+            ],
+        ]);
+    }
+
+    /** Saves the profile step and completes the first-login wizard. */
+    #[Route(path: '/api/frontend/wizard/profile', name: 'frontend_wizard_profile', methods: ['PATCH'])]
+    public function saveWizardProfile(Request $request): Response
+    {
+        $me = $this->security->getUser();
+        if (!$me instanceof User) {
+            return $this->error(Response::HTTP_UNAUTHORIZED, 'Not signed in.');
+        }
+
+        $body = $this->body($request);
+        $timezone = $body['timezone'] ?? null;
+        $skin = $body['skin'] ?? null;
+
+        if (!\is_string($timezone) || !\in_array($timezone, \DateTimeZone::listIdentifiers(), true)) {
+            return $this->error(Response::HTTP_BAD_REQUEST, 'Choose a supported timezone.');
+        }
+        $skins = array_values(SkinType::CHOICES);
+        if (!\is_string($skin) || !\in_array($skin, $skins, true)) {
+            return $this->error(Response::HTTP_BAD_REQUEST, 'Choose a supported theme.');
+        }
+
+        // Job4Online uses English consistently; keep these Kimai preferences
+        // explicit even when the first-login form does not expose them.
+        $me->setLanguage('en');
+        $me->setLocale('en');
+        $me->setTimezone($timezone);
+        $me->setPreferenceValue('skin', $skin);
+        // The SPA presents the intro and profile steps as one guided flow.
+        $me->setWizardAsSeen('intro');
+        $me->setWizardAsSeen('profile');
+        $this->userService->saveUser($me);
+
+        return new Response(null, Response::HTTP_NO_CONTENT);
     }
 
     /** The profile overview, like Kimai's /profile/{username}. Query: user (default yourself). */
@@ -229,4 +297,5 @@ final class ProfileController
     {
         return new JsonResponse(['code' => $status, 'message' => $message], $status);
     }
+
 }
