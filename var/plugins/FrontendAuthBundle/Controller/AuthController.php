@@ -7,6 +7,7 @@ use App\Entity\User;
 use App\Repository\AccessTokenRepository;
 use App\Repository\UserRepository;
 use App\Security\UserChecker;
+use Scheb\TwoFactorBundle\Security\TwoFactor\Provider\Totp\TotpAuthenticatorInterface;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -37,11 +38,14 @@ final class AuthController
         private readonly RateLimiterFactory $ipLimiter,
         private readonly int $tokenTtl,
         private readonly int $rememberTokenTtl,
+        private readonly TotpAuthenticatorInterface $totp,
     ) {
     }
 
     /**
-     * Body: {"username": "...", "password": "...", "remember": false}. The username may also be the email address.
+     * Body: {"username": "...", "password": "...", "remember": false, "code": "123456"}. The username may also be the email address.
+     * "code" is the current code from the authenticator app, for accounts with two-factor authentication: without it
+     * they get 401 "two_factor_required" (after the password was checked), with a wrong one 401 "invalid_code".
      * Success (200): {"token": "...", "expiresAt": "2026-12-12T09:00:00+00:00", "user": {"id": 1, "username": "...", "displayName": "..."}}
      */
     #[Route(path: '/auth/frontend/login', name: 'frontend_auth_login', methods: ['POST'])]
@@ -99,9 +103,15 @@ final class AuthController
             return $this->error(Response::HTTP_FORBIDDEN, 'account_disabled', 'This account is disabled.');
         }
 
-        // Two-factor sign-in is not supported by this endpoint yet: refuse rather than skip the second factor.
+        // The second factor, checked only after the password, so it tells nothing to someone without the password.
         if ($user->isTotpAuthenticationEnabled()) {
-            return $this->error(Response::HTTP_FORBIDDEN, 'two_factor_required', 'This account uses two-factor authentication, which this app does not support yet.');
+            $code = \is_array($body) && \is_scalar($body['code'] ?? null) ? preg_replace('/\s+/', '', (string) $body['code']) : '';
+            if ($code === '') {
+                return $this->error(Response::HTTP_UNAUTHORIZED, 'two_factor_required', 'Enter the code from your authenticator app.');
+            }
+            if (!preg_match('/^\d{6}$/', $code) || !$this->totp->checkCode($user, $code)) {
+                return $this->error(Response::HTTP_UNAUTHORIZED, 'invalid_code', 'That code is not right. Enter the current code from your authenticator app.');
+            }
         }
 
         // Same as Symfony's login: move old password hashes to the current algorithm.

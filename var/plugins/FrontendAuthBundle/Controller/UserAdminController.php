@@ -104,6 +104,10 @@ final class UserAdminController
         if (!$this->security->isGranted('password', $user)) {
             return $this->error(Response::HTTP_FORBIDDEN, 'You may not change this password.');
         }
+        // your own password needs the current one: /api/frontend/profile/password
+        if ($user->getId() === $this->security->getUser()?->getId()) {
+            return $this->error(Response::HTTP_FORBIDDEN, 'Change your own password under My profile, with your current password.');
+        }
         $password = $this->body($request)['password'] ?? null;
         if (!\is_string($password)) {
             return $this->error(Response::HTTP_BAD_REQUEST, 'Enter a password.');
