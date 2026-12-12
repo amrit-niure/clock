@@ -20,6 +20,7 @@ use App\Form\API\CustomerRateApiForm;
 use App\Repository\CustomerRateRepository;
 use App\Repository\CustomerRepository;
 use App\Repository\Query\CustomerQuery;
+use App\Project\ProjectService;
 use App\Utils\SearchTerm;
 use App\Validator\MetaFieldValidator;
 use FOS\RestBundle\Controller\Annotations as Rest;
@@ -51,6 +52,7 @@ final class CustomerController extends BaseApiController
         private readonly CustomerRepository $repository,
         private readonly CustomerRateRepository $customerRateRepository,
         private readonly CustomerService $customerService,
+        private readonly ProjectService $projectService,
         private readonly AuthorizationCheckerInterface $security
     ) {
     }
@@ -154,6 +156,14 @@ final class CustomerController extends BaseApiController
         }
 
         $this->customerService->saveCustomer($customer);
+
+        // Every company starts with one internal project so time can be recorded
+        // without making employees create a project first.
+        $internalProject = $this->projectService->createNewProject($customer);
+        $internalProject->setName('Internal');
+        $internalProject->setVisible(true);
+        $internalProject->setGlobalActivities(true);
+        $this->projectService->saveProject($internalProject);
 
         return $this->renderEntity($customer);
     }

@@ -41,6 +41,8 @@ services:
       # Keep the local API bridges in sync while developing against the pinned Kimai image.
       - ../src/Controller/SystemConfigurationController.php:/opt/kimai/src/Controller/SystemConfigurationController.php:ro
       - ../src/Controller/DoctorController.php:/opt/kimai/src/Controller/DoctorController.php:ro
+      # Create each company's Internal default project in the customer API.
+      - ../src/API/CustomerController.php:/opt/kimai/src/API/CustomerController.php:ro
       # the login plugin for the custom frontend
       - ../var/plugins/FrontendAuthBundle:/opt/kimai/var/plugins/FrontendAuthBundle:ro
     restart: unless-stopped

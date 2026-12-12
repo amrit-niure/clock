@@ -1,6 +1,12 @@
 # Kimai settings for Job4online, mounted into the container as config/packages/local.yaml (see docker-compose.yml).
 # Values saved later under Kimai's System > Settings page take precedence over these.
 kimai:
+    # Employees can maintain the small amount of catalog data needed to start a timer.
+    # Keep the rest of the standard ROLE_USER permissions from Kimai's base config.
+    permissions:
+        roles:
+            ROLE_USER: ['view_team_member','time_team_project','create_tag','view_reporting','create_project','create_activity']
+            ROLE_TEAMLEAD: ['view_rate_own_timesheet','view_rate_other_timesheet','hourly-rate_own_profile','view_team_member','hours_other_profile','create_project']
     defaults:
         user:
             # new users start in Sydney time; each user can still change it in their profile
