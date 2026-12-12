@@ -167,6 +167,18 @@ final class UserAdminController
 
     // ---- roles and permissions ---------------------------------------------------------------------------------
 
+    /** The permissions the signed-in user has, from their roles: ["create_other_timesheet", ...]. Used to show or hide buttons; Kimai still checks every call. */
+    #[Route(path: '/api/frontend/permissions', name: 'frontend_my_permissions', methods: ['GET'])]
+    public function myPermissions(): JsonResponse
+    {
+        $me = $this->security->getUser();
+        if (!$me instanceof User) {
+            return $this->error(Response::HTTP_UNAUTHORIZED, 'Not signed in.');
+        }
+
+        return new JsonResponse(array_values(array_filter($this->permissions->getPermissions(), fn (string $p) => $this->permissions->hasRolePermission($me, $p))));
+    }
+
     /**
      * Kimai's role and permission screen: the roles (most powerful first, custom ones last) with their users, and
      * every permission in Kimai's sections with which roles have it.
