@@ -1,0 +1,24 @@
+services:
+    _defaults:
+        autowire: true
+        autoconfigure: true
+        public: false
+
+    KimaiPlugin\AuditTrailBundle\AuditTrailBundle: ~
+
+    KimaiPlugin\AuditTrailBundle\Controller\:
+        resource: '../../Controller/'
+        tags: ['controller.service_arguments']
+
+    KimaiPlugin\AuditTrailBundle\Command\:
+        resource: '../../Command/'
+        tags: ['console.command']
+
+    KimaiPlugin\AuditTrailBundle\Repository\:
+        resource: '../../Repository/'
+
+    KimaiPlugin\AuditTrailBundle\Service\:
+        resource: '../../Service/'
+
+    KimaiPlugin\AuditTrailBundle\EventSubscriber\:
+        resource: '../../EventSubscriber/'

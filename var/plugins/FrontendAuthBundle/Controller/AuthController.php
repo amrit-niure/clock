@@ -7,6 +7,7 @@ use App\Entity\User;
 use App\Repository\AccessTokenRepository;
 use App\Repository\UserRepository;
 use App\Security\UserChecker;
+use KimaiPlugin\AuditTrailBundle\Service\AuditTrailRecorder;
 use Scheb\TwoFactorBundle\Security\TwoFactor\Provider\Totp\TotpAuthenticatorInterface;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
@@ -39,6 +40,7 @@ final class AuthController
         private readonly int $tokenTtl,
         private readonly int $rememberTokenTtl,
         private readonly TotpAuthenticatorInterface $totp,
+        private readonly AuditTrailRecorder $auditTrail,
     ) {
     }
 
@@ -79,6 +81,7 @@ final class AuthController
             ) - time();
             $response = $this->error(Response::HTTP_TOO_MANY_REQUESTS, 'too_many_attempts', 'Too many sign-in attempts. Try again in a few minutes.');
             $response->headers->set('Retry-After', (string) max(1, $retryAfter));
+            $this->auditTrail->recordAuthentication('login_failed', $username, ['reason' => 'rate_limited']);
 
             return $response;
         }
@@ -88,11 +91,13 @@ final class AuthController
         if ($user === null) {
             // Hash anyway, so a wrong username takes as long as a wrong password and usernames cannot be guessed by timing.
             $this->passwordHasherFactory->getPasswordHasher(User::class)->hash($password);
+            $this->auditTrail->recordAuthentication('login_failed', $username, ['reason' => 'invalid_credentials']);
 
             return $this->invalidCredentials();
         }
 
         if (!$this->passwordHasher->isPasswordValid($user, $password)) {
+            $this->auditTrail->recordAuthentication('login_failed', $username, ['reason' => 'invalid_credentials']);
             return $this->invalidCredentials();
         }
 
@@ -100,6 +105,7 @@ final class AuthController
             $this->userChecker->checkPreAuth($user);
             $this->userChecker->checkPostAuth($user);
         } catch (AccountStatusException) {
+            $this->auditTrail->recordAuthentication('login_failed', $username, ['reason' => 'account_disabled']);
             return $this->error(Response::HTTP_FORBIDDEN, 'account_disabled', 'This account is disabled.');
         }
 
@@ -107,9 +113,11 @@ final class AuthController
         if ($user->isTotpAuthenticationEnabled()) {
             $code = \is_array($body) && \is_scalar($body['code'] ?? null) ? preg_replace('/\s+/', '', (string) $body['code']) : '';
             if ($code === '') {
+                $this->auditTrail->recordAuthentication('login_challenge', $user->getUserIdentifier(), ['reason' => 'two_factor_required']);
                 return $this->error(Response::HTTP_UNAUTHORIZED, 'two_factor_required', 'Enter the code from your authenticator app.');
             }
             if (!preg_match('/^\d{6}$/', $code) || !$this->totp->checkCode($user, $code)) {
+                $this->auditTrail->recordAuthentication('login_failed', $user->getUserIdentifier(), ['reason' => 'invalid_two_factor_code']);
                 return $this->error(Response::HTTP_UNAUTHORIZED, 'invalid_code', 'That code is not right. Enter the current code from your authenticator app.');
             }
         }
@@ -127,6 +135,7 @@ final class AuthController
         $accessToken->setName(self::TOKEN_NAME_PREFIX . ' ' . date('Y-m-d H:i'));
         $accessToken->setExpiresAt($expiresAt);
         $this->accessTokenRepository->saveAccessToken($accessToken);
+        $this->auditTrail->recordAuthentication('login', $user->getUserIdentifier(), ['remember' => $remember, 'method' => 'password']);
 
         $this->userLimiter->create(mb_strtolower($username))->reset();
 
@@ -156,7 +165,9 @@ final class AuthController
             if ($token !== '') {
                 $accessToken = $this->accessTokenRepository->findByToken($token);
                 if ($accessToken !== null) {
+                    $user = $accessToken->getUser();
                     $this->accessTokenRepository->deleteAccessToken($accessToken);
+                    $this->auditTrail->recordAuthentication('logout', $user->getUserIdentifier(), ['method' => 'token']);
                 }
             }
         }

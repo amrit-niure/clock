@@ -45,6 +45,8 @@ services:
       - ../src/API/CustomerController.php:/opt/kimai/src/API/CustomerController.php:ro
       # the login plugin for the custom frontend
       - ../var/plugins/FrontendAuthBundle:/opt/kimai/var/plugins/FrontendAuthBundle:ro
+      # local open audit trail plugin
+      - ../var/plugins/AuditTrailBundle:/opt/kimai/var/plugins/AuditTrailBundle:ro
     restart: unless-stopped
 
 volumes:

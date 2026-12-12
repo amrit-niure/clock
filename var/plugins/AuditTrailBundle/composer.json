@@ -1,0 +1,13 @@
+{
+    "name": "job4online/local-audit-trail-bundle",
+    "description": "Local open audit trail for the Job4Online Kimai instance",
+    "type": "kimai-plugin",
+    "version": "1.0.0",
+    "license": "AGPL-3.0-or-later",
+    "extra": {
+        "kimai": {
+            "require": 27400,
+            "name": "Local Audit Trail"
+        }
+    }
+}

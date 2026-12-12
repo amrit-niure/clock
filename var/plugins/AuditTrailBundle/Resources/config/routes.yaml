@@ -1,0 +1,3 @@
+audit_trail:
+    resource: '../../Controller/'
+    type: attribute

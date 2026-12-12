@@ -32,6 +32,8 @@
 !/var/plugins/.gitkeep
 # the Job4online frontend plugin (login, export, users and roles API, Company wording)
 !/var/plugins/FrontendAuthBundle/
+# the local open audit trail plugin
+!/var/plugins/AuditTrailBundle/
 
 ###> symfony/framework-bundle ###
 /.env.local
