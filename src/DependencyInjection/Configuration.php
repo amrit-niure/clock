@@ -306,6 +306,15 @@ final class Configuration implements ConfigurationInterface
                         ->booleanNode('allow_overlapping_records')
                             ->defaultTrue()
                         ->end()
+                        ->integerNode('late_entry_threshold')
+                            ->defaultValue(60)
+                            ->validate()
+                                ->ifTrue(function ($value) {
+                                    return $value < 1;
+                                })
+                                ->thenInvalid('The late_entry_threshold must be at least 1 minute')
+                            ->end()
+                        ->end()
                         ->scalarNode('lockdown_period_start')
                             ->defaultNull()
                         ->end()

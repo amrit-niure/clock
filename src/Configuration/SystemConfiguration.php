@@ -452,6 +452,14 @@ final class SystemConfiguration
         return (bool) $this->find('timesheet.rules.allow_overlapping_records');
     }
 
+    /**
+     * Number of minutes after a recorded end time before an entry is marked as seriously late.
+     */
+    public function getTimesheetLateEntryThreshold(): int
+    {
+        return max(1, (int) ($this->find('timesheet.rules.late_entry_threshold') ?? 60));
+    }
+
     public function getTimesheetTrackingMode(): string
     {
         return $this->getString('timesheet.mode', 'default');

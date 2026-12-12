@@ -14,6 +14,7 @@ use App\Doctrine\Behavior\ModifiedTrait;
 use App\Repository\TimesheetRepository;
 use App\Validator\Constraints as Constraints;
 use DateTime;
+use DateTimeImmutable;
 use DateTimeZone;
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\Common\Collections\Collection;
@@ -47,6 +48,7 @@ use Symfony\Component\Validator\Constraints as Assert;
 #[Serializer\VirtualProperty('ProjectAsId', exp: 'object.getProject() === null ? null : object.getProject().getId()', options: [new Serializer\SerializedName('project'), new Serializer\Type(name: 'integer'), new Serializer\Groups(['Not_Expanded'])])]
 #[Serializer\VirtualProperty('UserAsId', exp: 'object.getUser().getId()', options: [new Serializer\SerializedName('user'), new Serializer\Type(name: 'integer'), new Serializer\Groups(['Not_Expanded'])])]
 #[Serializer\VirtualProperty('TagsAsArray', exp: 'object.getTagsAsArray()', options: [new Serializer\SerializedName('tags'), new Serializer\Type(name: 'array<string>'), new Serializer\Groups(['Default'])])]
+#[Serializer\VirtualProperty('LateEntryStatus', exp: 'object.getLateEntryStatus()', options: [new Serializer\SerializedName('lateEntryStatus'), new Serializer\Type(name: 'string'), new Serializer\Groups(['Default'])])]
 #[Constraints\Timesheet]
 #[Constraints\TimesheetDeactivated]
 class Timesheet implements EntityWithMetaFields, ExportableItem, ModifiedAt
@@ -88,6 +90,17 @@ class Timesheet implements EntityWithMetaFields, ExportableItem, ModifiedAt
     #[Serializer\Expose]
     #[Serializer\Groups(['Default'])]
     private ?int $id = null;
+    /**
+     * When this record was submitted. Used to identify entries entered after their recorded end time.
+     * Existing records remain null and are treated as on-time for this feature.
+     */
+    #[ORM\Column(name: 'created_at', type: Types::DATETIME_IMMUTABLE, nullable: true)]
+    private ?DateTimeImmutable $createdAt = null;
+    /**
+     * This is calculated by the API using the system-configured late-entry threshold.
+     * It is intentionally not persisted: changing the threshold immediately changes the warning level.
+     */
+    private string $lateEntryStatus = 'on_time';
     /**
      * Reflects the date in the user timezone (not in UTC).
      * This value is automatically set through the begin column and ONLY used in statistic queries.
@@ -259,6 +272,27 @@ class Timesheet implements EntityWithMetaFields, ExportableItem, ModifiedAt
         $this->tags = new ArrayCollection();
         $this->meta = new ArrayCollection();
         $this->markAsModified();
+    }
+
+    #[ORM\PrePersist]
+    public function setCreatedAtOnPersist(): void
+    {
+        $this->createdAt ??= new DateTimeImmutable('now', new DateTimeZone('UTC'));
+    }
+
+    public function getCreatedAt(): ?DateTimeImmutable
+    {
+        return $this->createdAt;
+    }
+
+    public function getLateEntryStatus(): string
+    {
+        return $this->lateEntryStatus;
+    }
+
+    public function setLateEntryStatus(string $status): void
+    {
+        $this->lateEntryStatus = $status;
     }
 
     /**
@@ -669,6 +703,9 @@ class Timesheet implements EntityWithMetaFields, ExportableItem, ModifiedAt
             $timesheet->$k = $v;
         }
 
+        $timesheet->createdAt = null;
+        $timesheet->lateEntryStatus = 'on_time';
+
         $timesheet->meta = new ArrayCollection();
 
         /** @var TimesheetMeta $meta */
@@ -696,6 +733,8 @@ class Timesheet implements EntityWithMetaFields, ExportableItem, ModifiedAt
 
         $this->markAsModified();
         $this->exported = false;
+        $this->createdAt = null;
+        $this->lateEntryStatus = 'on_time';
 
         $currentMeta = $this->meta;
         $this->meta = new ArrayCollection();

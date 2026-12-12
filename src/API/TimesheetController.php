@@ -10,6 +10,7 @@
 namespace App\API;
 
 use App\API\Serializer\RateExclusionStrategy;
+use App\Configuration\SystemConfiguration;
 use App\Entity\Timesheet;
 use App\Entity\User;
 use App\Event\RecentActivityEvent;
@@ -63,7 +64,8 @@ final class TimesheetController extends BaseApiController
         private readonly TagRepository $tagRepository,
         private readonly EventDispatcherInterface $dispatcher,
         private readonly TimesheetService $service,
-        private readonly AuthorizationCheckerInterface $security
+        private readonly AuthorizationCheckerInterface $security,
+        private readonly SystemConfiguration $configuration
     ) {
     }
 
@@ -94,6 +96,12 @@ final class TimesheetController extends BaseApiController
      */
     private function renderCollection(iterable $timesheets, array $groups): Response
     {
+        foreach ($timesheets as $timesheet) {
+            if ($timesheet instanceof Timesheet) {
+                $this->setLateEntryStatus($timesheet);
+            }
+        }
+
         return $this->renderRateAwareView(new View($timesheets, Response::HTTP_OK), $groups, ['Timesheet_Rate']);
     }
 
@@ -102,7 +110,31 @@ final class TimesheetController extends BaseApiController
      */
     private function renderEntity(Timesheet $timesheet, array $groups): Response
     {
+        $this->setLateEntryStatus($timesheet);
+
         return $this->renderRateAwareView(new View($timesheet, Response::HTTP_OK), $groups, ['Timesheet_Rate', 'Timesheet_Entity_Rate']);
+    }
+
+    private function setLateEntryStatus(Timesheet $timesheet): void
+    {
+        $createdAt = $timesheet->getCreatedAt();
+        $end = $timesheet->getEnd();
+
+        if ($createdAt === null || $end === null) {
+            $timesheet->setLateEntryStatus('on_time');
+
+            return;
+        }
+
+        $delay = $createdAt->getTimestamp() - $end->getTimestamp();
+        if ($delay <= 0) {
+            $timesheet->setLateEntryStatus('on_time');
+
+            return;
+        }
+
+        $threshold = $this->configuration->getTimesheetLateEntryThreshold() * 60;
+        $timesheet->setLateEntryStatus($delay > $threshold ? 'late_over_threshold' : 'late');
     }
 
     /**
