@@ -314,6 +314,9 @@ FROM base AS prod
 # copy kimai source from local build context (see .dockerignore for what is excluded)
 COPY --chown=www-data:www-data . /opt/kimai
 COPY .docker /assets
+# The persistent /opt/kimai/var volume masks plugin source copied there at image build time.
+# Keep a second image copy so the entrypoint can restore our bundled plugins on every start.
+RUN mkdir -p /opt/kimai/bundled-plugins && cp -a /opt/kimai/var/plugins/. /opt/kimai/bundled-plugins/
 # do the composer deps installation
 RUN \
     export COMPOSER_HOME=/composer && \

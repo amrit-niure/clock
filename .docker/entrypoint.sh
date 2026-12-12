@@ -78,6 +78,13 @@ function handleStartup() {
 
 function prepareKimai() {
   # These are idempotent, so we can run them on every start-up
+  # /opt/kimai/var is persistent and can hide plugins copied into the image.
+  # Restore the bundled custom plugins before Symfony builds its plugin container/cache.
+  if [ -d /opt/kimai/bundled-plugins ]; then
+    mkdir -p /opt/kimai/var/plugins
+    cp -a /opt/kimai/bundled-plugins/. /opt/kimai/var/plugins/
+    chown -R "$USER_ID:$GROUP_ID" /opt/kimai/var/plugins
+  fi
   /opt/kimai/bin/console -n kimai:install
   if [ -n "$ADMINPASS" ] && [ -n "$ADMINMAIL" ]; then
     # --ignore-existing is idempotent: it will only create the admin on the first container start
