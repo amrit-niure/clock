@@ -117,6 +117,47 @@ final class DoctorController extends AbstractController
         ]);
     }
 
+    /** Diagnostics used by the JSON frontend. Keeps the same checks as the server-rendered Doctor page. */
+    public function getApiData(): array
+    {
+        $latestRelease = $this->getNextUpdateVersion();
+        if (\is_array($latestRelease) && \array_key_exists('version', $latestRelease) && version_compare(Constants::VERSION, (string) $latestRelease['version']) >= 0) {
+            $latestRelease = null;
+        }
+        if (\is_array($latestRelease) && isset($latestRelease['date']) && $latestRelease['date'] instanceof \DateTimeInterface) {
+            $latestRelease['date'] = $latestRelease['date']->format('Y-m-d');
+        }
+
+        return [
+            'version' => Constants::VERSION,
+            'environment' => $this->kernelEnvironment,
+            'release' => $latestRelease,
+            'modules' => get_loaded_extensions(),
+            'info' => $this->getPhpInfo(),
+            'settings' => $this->getIniSettings(),
+            'extensions' => $this->getLoadedExtensions(),
+            'directories' => $this->getFilePermissions(),
+            'logs' => $this->getLog(),
+            'logLines' => 100,
+            'logSize' => $this->getLogSize(),
+            'canDeleteLog' => $this->isGranted('system_configuration') && is_writable($this->getLogFilename()),
+            'composer' => $this->getComposerPackages(),
+            'opcache' => $this->getOpcacheConfiguration(),
+        ];
+    }
+
+    /** Clears Kimai's current environment log, for the JSON frontend. */
+    public function clearApiLog(): void
+    {
+        $logfile = $this->getLogFilename();
+        if (!file_exists($logfile)) {
+            return;
+        }
+        if (!is_writable($logfile) || false === file_put_contents($logfile, '')) {
+            throw new \RuntimeException('The logfile cannot be written.');
+        }
+    }
+
     /**
      * @return array{unknown: bool, enabled: bool, status: false|array<mixed>}
      */

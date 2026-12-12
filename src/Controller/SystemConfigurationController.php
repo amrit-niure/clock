@@ -182,11 +182,12 @@ final class SystemConfigurationController extends AbstractController
         ]);
     }
 
-    private function createConfigurationsForm(SystemConfigurationModel $configuration, bool $isSingleSection = false): FormInterface
+    public function createConfigurationsForm(SystemConfigurationModel $configuration, bool $isSingleSection = false, bool $csrfProtection = true): FormInterface
     {
         $options = [
             'action' => $this->generateUrl('system_configuration_update', ['section' => $configuration->getSection(), 'single' => $isSingleSection ? '1' : '0']),
             'method' => 'POST',
+            'csrf_protection' => $csrfProtection,
         ];
 
         return $this->container
@@ -198,7 +199,7 @@ final class SystemConfigurationController extends AbstractController
     /**
      * @return SystemConfigurationModel[]
      */
-    private function getInitializedConfigurations(): array
+    public function getInitializedConfigurations(): array
     {
         $types = $this->getConfigurationTypes();
 
@@ -219,6 +220,48 @@ final class SystemConfigurationController extends AbstractController
         }
 
         return $event->getConfigurations();
+    }
+
+    /**
+     * Saves one configuration section for the JSON frontend using the same form and validation as Kimai's page.
+     *
+     * @param array<string, mixed> $values
+     */
+    public function saveApiConfiguration(string $section, array $values): void
+    {
+        $configuration = null;
+        foreach ($this->getInitializedConfigurations() as $candidate) {
+            if ($candidate->getSection() === $section) {
+                $configuration = $candidate;
+                break;
+            }
+        }
+
+        if ($configuration === null) {
+            throw new \InvalidArgumentException('Unknown configuration section.');
+        }
+
+        $submitted = [];
+        foreach ($configuration->getConfiguration() as $item) {
+            $submitted[] = [
+                'name' => $item->getName(),
+                'value' => \array_key_exists($item->getName(), $values) ? $values[$item->getName()] : $item->getValue(),
+            ];
+        }
+
+        $form = $this->createConfigurationsForm($configuration, true, false);
+        $form->submit(['configuration' => $submitted]);
+        if (!$form->isValid()) {
+            $errors = [];
+            foreach ($form->getErrors(true) as $error) {
+                $errors[] = $error->getMessage();
+            }
+            throw new \InvalidArgumentException(implode(' ', array_unique($errors)) ?: 'The configuration is invalid.');
+        }
+
+        /** @var SystemConfigurationModel $data */
+        $data = $form->getData();
+        $this->repository->saveSystemConfiguration($data);
     }
 
     /**
