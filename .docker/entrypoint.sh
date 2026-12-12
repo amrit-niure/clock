@@ -86,6 +86,12 @@ function prepareKimai() {
     chown -R "$USER_ID:$GROUP_ID" /opt/kimai/var/plugins
   fi
   /opt/kimai/bin/console -n kimai:install
+  # The local audit plugin owns this table. Create it automatically so audit
+  # logging can never fail a normal Kimai write when the persistent volume is
+  # new or predates the plugin.
+  if [ -f /opt/kimai/var/plugins/AuditTrailBundle/AuditTrailBundle.php ]; then
+    /opt/kimai/bin/console -n kimai:bundle:audittrail:install
+  fi
   if [ -n "$ADMINPASS" ] && [ -n "$ADMINMAIL" ]; then
     # --ignore-existing is idempotent: it will only create the admin on the first container start
     /opt/kimai/bin/console kimai:user:create --ignore-existing admin "$ADMINMAIL" ROLE_SUPER_ADMIN "$ADMINPASS"

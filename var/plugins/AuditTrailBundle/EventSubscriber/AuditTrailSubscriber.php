@@ -14,6 +14,7 @@ use Doctrine\ORM\Event\OnFlushEventArgs;
 use Doctrine\ORM\Event\PostFlushEventArgs;
 use Doctrine\ORM\Events;
 use Doctrine\Bundle\DoctrineBundle\Attribute\AsDoctrineListener;
+use Psr\Log\LoggerInterface;
 use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInterface;
 
 #[AsDoctrineListener(event: Events::onFlush)]
@@ -46,7 +47,10 @@ final class AuditTrailSubscriber
         'invoice' => ['customer', 'user', 'invoiceNumber', 'createdAt', 'timezone', 'total', 'tax', 'currency', 'status', 'dueDays', 'vat', 'invoiceFilename'],
     ];
 
-    public function __construct(private readonly TokenStorageInterface $tokens)
+    public function __construct(
+        private readonly TokenStorageInterface $tokens,
+        private readonly LoggerInterface $logger,
+    )
     {
     }
 
@@ -108,6 +112,10 @@ final class AuditTrailSubscriber
                 ));
             }
             $manager->flush();
+        } catch (\Throwable $exception) {
+            // Audit history is supplemental. A missing/unavailable audit table
+            // must never turn a successful Kimai write into a 500 response.
+            $this->logger->warning('Could not write an audit trail event.', ['exception' => $exception]);
         } finally {
             $this->writing = false;
         }
