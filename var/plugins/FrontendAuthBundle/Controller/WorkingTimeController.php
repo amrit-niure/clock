@@ -116,6 +116,9 @@ final class WorkingTimeController
             'canEditContract' => $this->security->isGranted('contract', $profile),
             'canChooseUser' => $this->security->isGranted('hours_other_profile'),
             'week' => $week,
+            // expected hours are only counted between these days (Kimai's work_start_day / work_last_day)
+            'workStart' => $profile->getWorkStartingDay()?->format('Y-m-d'),
+            'workEnd' => $profile->getLastWorkingDay()?->format('Y-m-d'),
             'expected' => $year->getExpectedTime($now),
             'actual' => $year->getActualTime(),
             'months' => $months,
