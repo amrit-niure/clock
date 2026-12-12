@@ -35,18 +35,6 @@ final class CatalogAdminController
 
     // ---- activities --------------------------------------------------------------------------------------------
 
-    /** The fields Kimai's API accepts but never sends back: the invoice text. */
-    #[Route(path: '/api/frontend/activities/{id}', name: 'frontend_activity_extra', requirements: ['id' => '\d+'], methods: ['GET'])]
-    public function activityExtra(int $id): JsonResponse
-    {
-        $activity = $this->activities->find($id);
-        if (!$activity instanceof Activity || !$this->security->isGranted('view', $activity)) {
-            return $this->error(Response::HTTP_NOT_FOUND, 'No such activity.');
-        }
-
-        return new JsonResponse(['invoiceText' => $activity->getInvoiceText()]);
-    }
-
     /** Deletes an activity. Body: {"replaceWith": 3} moves its time entries to that activity first. */
     #[Route(path: '/api/frontend/activities/{id}', name: 'frontend_activity_delete', requirements: ['id' => '\d+'], methods: ['DELETE'])]
     public function deleteActivity(int $id, Request $request): Response
