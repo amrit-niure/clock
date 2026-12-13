@@ -384,13 +384,6 @@ final class SystemConfigurationController extends AbstractController
                     (new Configuration('timesheet.rules.allow_overlapping_records'))
                         ->setType(YesNoType::class)
                         ->setTranslationDomain('system-configuration'),
-                    (new Configuration('timesheet.rules.late_entry_threshold'))
-                        ->setLabel('Late entry warning threshold (hours)')
-                        ->setType(IntegerType::class)
-                        ->setTranslationDomain('system-configuration')
-                        ->setConstraints([
-                            new Range(['min' => 1, 'max' => 24]),
-                        ]),
                     (new Configuration('timesheet.rules.allow_overbooking_budget'))
                         ->setType(YesNoType::class)
                         ->setTranslationDomain('system-configuration'),

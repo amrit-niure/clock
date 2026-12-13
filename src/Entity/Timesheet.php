@@ -97,8 +97,7 @@ class Timesheet implements EntityWithMetaFields, ExportableItem, ModifiedAt
     #[ORM\Column(name: 'created_at', type: Types::DATETIME_IMMUTABLE, nullable: true)]
     private ?DateTimeImmutable $createdAt = null;
     /**
-     * This is calculated by the API using the system-configured late-entry threshold.
-     * It is intentionally not persisted: changing the threshold immediately changes the warning level.
+     * This is calculated by the API and is intentionally not persisted.
      */
     private string $lateEntryStatus = 'on_time';
     /**

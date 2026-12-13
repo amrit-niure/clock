@@ -10,7 +10,6 @@
 namespace App\API;
 
 use App\API\Serializer\RateExclusionStrategy;
-use App\Configuration\SystemConfiguration;
 use App\Entity\Timesheet;
 use App\Entity\User;
 use App\Event\RecentActivityEvent;
@@ -65,7 +64,6 @@ final class TimesheetController extends BaseApiController
         private readonly EventDispatcherInterface $dispatcher,
         private readonly TimesheetService $service,
         private readonly AuthorizationCheckerInterface $security,
-        private readonly SystemConfiguration $configuration
     ) {
     }
 
@@ -126,6 +124,14 @@ final class TimesheetController extends BaseApiController
             return;
         }
 
+        // A record entered on the same calendar date as its recorded end is on time.
+        // The end date is localized to the timesheet owner's timezone by getEnd().
+        if ($createdAt->setTimezone($end->getTimezone())->format('Y-m-d') === $end->format('Y-m-d')) {
+            $timesheet->setLateEntryStatus('on_time');
+
+            return;
+        }
+
         $delay = $createdAt->getTimestamp() - $end->getTimestamp();
         if ($delay <= 0) {
             $timesheet->setLateEntryStatus('on_time');
@@ -133,8 +139,7 @@ final class TimesheetController extends BaseApiController
             return;
         }
 
-        $threshold = $this->configuration->getTimesheetLateEntryThreshold() * 3600;
-        $timesheet->setLateEntryStatus($delay > $threshold ? 'late_over_threshold' : 'late');
+        $timesheet->setLateEntryStatus('late');
     }
 
     /**
