@@ -85,7 +85,13 @@ function prepareKimai() {
     cp -a /opt/kimai/bundled-plugins/. /opt/kimai/var/plugins/
     chown -R "$USER_ID:$GROUP_ID" /opt/kimai/var/plugins
   fi
-  /opt/kimai/bin/console -n kimai:install
+  # Do not start the web server with an application/schema mismatch. In
+  # particular, the late-entry feature adds a nullable column to the
+  # timesheet table and every write depends on that migration being applied.
+  if ! /opt/kimai/bin/console -n kimai:install; then
+    echo "Kimai installation/migrations failed; refusing to start with an incomplete database." >&2
+    exit 1
+  fi
   # The local audit plugin owns this table. Create it automatically so audit
   # logging can never fail a normal Kimai write when the persistent volume is
   # new or predates the plugin.
