@@ -41,6 +41,12 @@ services:
       # Keep the local API bridges in sync while developing against the pinned Kimai image.
       - ../src/Controller/SystemConfigurationController.php:/opt/kimai/src/Controller/SystemConfigurationController.php:ro
       - ../src/Controller/DoctorController.php:/opt/kimai/src/Controller/DoctorController.php:ro
+      # Keep the late-entry threshold implementation and migration in sync as well.
+      - ../src/API/TimesheetController.php:/opt/kimai/src/API/TimesheetController.php:ro
+      - ../src/Configuration/SystemConfiguration.php:/opt/kimai/src/Configuration/SystemConfiguration.php:ro
+      - ../src/DependencyInjection/Configuration.php:/opt/kimai/src/DependencyInjection/Configuration.php:ro
+      - ../src/Entity/Timesheet.php:/opt/kimai/src/Entity/Timesheet.php:ro
+      - ../migrations/Version20261213100000.php:/opt/kimai/migrations/Version20261213100000.php:ro
       # Create each company's Internal default project in the customer API.
       - ../src/API/CustomerController.php:/opt/kimai/src/API/CustomerController.php:ro
       # the login plugin for the custom frontend

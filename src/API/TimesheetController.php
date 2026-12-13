@@ -133,7 +133,7 @@ final class TimesheetController extends BaseApiController
             return;
         }
 
-        $threshold = $this->configuration->getTimesheetLateEntryThreshold() * 60;
+        $threshold = $this->configuration->getTimesheetLateEntryThreshold() * 3600;
         $timesheet->setLateEntryStatus($delay > $threshold ? 'late_over_threshold' : 'late');
     }
 

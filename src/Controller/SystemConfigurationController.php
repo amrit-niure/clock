@@ -385,12 +385,11 @@ final class SystemConfigurationController extends AbstractController
                         ->setType(YesNoType::class)
                         ->setTranslationDomain('system-configuration'),
                     (new Configuration('timesheet.rules.late_entry_threshold'))
-                        ->setLabel('Late entry warning threshold (minutes)')
+                        ->setLabel('Late entry warning threshold (hours)')
                         ->setType(IntegerType::class)
                         ->setTranslationDomain('system-configuration')
-                        ->setOptions(['help' => 'Entries entered after their end time are marked as late. Entries older than this threshold receive a stronger warning.'])
                         ->setConstraints([
-                            new Range(['min' => 1, 'max' => 1440]),
+                            new Range(['min' => 1, 'max' => 24]),
                         ]),
                     (new Configuration('timesheet.rules.allow_overbooking_budget'))
                         ->setType(YesNoType::class)

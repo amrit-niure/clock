@@ -307,12 +307,12 @@ final class Configuration implements ConfigurationInterface
                             ->defaultTrue()
                         ->end()
                         ->integerNode('late_entry_threshold')
-                            ->defaultValue(60)
+                            ->defaultValue(12)
                             ->validate()
                                 ->ifTrue(function ($value) {
                                     return $value < 1;
                                 })
-                                ->thenInvalid('The late_entry_threshold must be at least 1 minute')
+                                ->thenInvalid('The late_entry_threshold must be at least 1 hour')
                             ->end()
                         ->end()
                         ->scalarNode('lockdown_period_start')

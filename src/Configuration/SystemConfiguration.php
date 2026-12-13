@@ -453,11 +453,11 @@ final class SystemConfiguration
     }
 
     /**
-     * Number of minutes after a recorded end time before an entry is marked as seriously late.
+     * Number of hours after a recorded end time before an entry is marked as seriously late.
      */
     public function getTimesheetLateEntryThreshold(): int
     {
-        return max(1, (int) ($this->find('timesheet.rules.late_entry_threshold') ?? 60));
+        return max(1, (int) ($this->find('timesheet.rules.late_entry_threshold') ?? 12));
     }
 
     public function getTimesheetTrackingMode(): string
