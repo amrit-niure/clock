@@ -34,6 +34,10 @@ services:
       ADMINPASS: ${KIMAI_ADMIN_PASSWORD}
       TRUSTED_PROXIES: 127.0.0.1,172.16.0.0/12
       TZ: Australia/Sydney
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-2.5-flash}
+      GEMINI_TTS_MODEL: ${GEMINI_TTS_MODEL:-gemini-2.5-flash-preview-tts}
+      GEMINI_TTS_VOICE: ${GEMINI_TTS_VOICE:-Kore}
     volumes:
       - kimai-data:/opt/kimai/var/data
       # Job4online defaults (timezone, country, currency)
@@ -49,6 +53,7 @@ services:
       - ../migrations/Version20261213100000.php:/opt/kimai/migrations/Version20261213100000.php:ro
       # Create each company's Internal default project in the customer API.
       - ../src/API/CustomerController.php:/opt/kimai/src/API/CustomerController.php:ro
+      - ../src/API/DailyBriefingController.php:/opt/kimai/src/API/DailyBriefingController.php:ro
       # the login plugin for the custom frontend
       - ../var/plugins/FrontendAuthBundle:/opt/kimai/var/plugins/FrontendAuthBundle:ro
       # local open audit trail plugin

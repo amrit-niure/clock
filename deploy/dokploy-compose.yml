@@ -19,6 +19,10 @@ services:
       ADMINMAIL: ${KI_ADMINMAIL:-admin@job4online.com.au}
       ADMINPASS: ${KI_ADMINPASS}
       TZ: Australia/Darwin
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-2.5-flash}
+      GEMINI_TTS_MODEL: ${GEMINI_TTS_MODEL:-gemini-2.5-flash-preview-tts}
+      GEMINI_TTS_VOICE: ${GEMINI_TTS_VOICE:-Kore}
     volumes:
       - kimai-data:/opt/kimai/var
     depends_on:
