@@ -98,6 +98,10 @@ function prepareKimai() {
   if [ -f /opt/kimai/var/plugins/AuditTrailBundle/AuditTrailBundle.php ]; then
     /opt/kimai/bin/console -n kimai:bundle:audittrail:install
   fi
+  # Work hours tables of the frontend plugin (also created on first use).
+  if [ -f /opt/kimai/var/plugins/FrontendAuthBundle/FrontendAuthBundle.php ]; then
+    /opt/kimai/bin/console -n kimai:bundle:workhours:install
+  fi
   if [ -n "$ADMINPASS" ] && [ -n "$ADMINMAIL" ]; then
     # --ignore-existing is idempotent: it will only create the admin on the first container start
     /opt/kimai/bin/console kimai:user:create --ignore-existing admin "$ADMINMAIL" ROLE_SUPER_ADMIN "$ADMINPASS"

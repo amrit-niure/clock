@@ -20,3 +20,11 @@ services:
     KimaiPlugin\FrontendAuthBundle\Controller\:
         resource: '../../Controller/'
         tags: ['controller.service_arguments']
+
+    # work hours: storage and rules
+    KimaiPlugin\FrontendAuthBundle\Service\:
+        resource: '../../Service/'
+
+    KimaiPlugin\FrontendAuthBundle\Command\:
+        resource: '../../Command/'
+        tags: ['console.command']

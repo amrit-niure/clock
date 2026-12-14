@@ -165,6 +165,38 @@ final class UserAdminController
         return new JsonResponse($this->token($token) + ['secret' => $token->getToken()], Response::HTTP_CREATED);
     }
 
+    /**
+     * The people whose time entries you may see, for user pickers such as the calendar's: everyone for admins, the
+     * members of the teams you lead for team leads, and always yourself. The same check Kimai's timesheet API makes
+     * (access_user), so the list matches what it will show. Kimai's /api/users needs view_user, which team leads lack.
+     */
+    #[Route(path: '/api/frontend/timesheet-users', name: 'frontend_timesheet_users', methods: ['GET'])]
+    public function timesheetUsers(): JsonResponse
+    {
+        $me = $this->security->getUser();
+        if (!$me instanceof User) {
+            return $this->error(Response::HTTP_UNAUTHORIZED, 'Not signed in.');
+        }
+        $people = [$me];
+        if ($this->security->isGranted('view_other_timesheet')) {
+            // active users only (the query's default)
+            $query = new UserQuery();
+            foreach ($this->users->getUsersForQuery($query) as $user) {
+                if ($user->getId() !== $me->getId() && $this->security->isGranted('access_user', $user)) {
+                    $people[] = $user;
+                }
+            }
+        }
+        usort($people, fn (User $a, User $b) => strcasecmp($a->getDisplayName(), $b->getDisplayName()));
+
+        return new JsonResponse(array_map(fn (User $u) => [
+            'id' => $u->getId(),
+            'username' => $u->getUserIdentifier(),
+            'alias' => $u->getAlias(),
+            'color' => $u->getColor(),
+        ], $people));
+    }
+
     // ---- roles and permissions ---------------------------------------------------------------------------------
 
     /** The permissions the signed-in user has, from their roles: ["create_other_timesheet", ...]. Used to show or hide buttons; Kimai still checks every call. */
