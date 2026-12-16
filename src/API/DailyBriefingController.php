@@ -2,8 +2,12 @@
 
 namespace App\API;
 
+use App\Entity\DailyBriefing;
+use App\Repository\DailyBriefingRepository;
 use FOS\RestBundle\Controller\Annotations as Rest;
 use OpenApi\Attributes as OA;
+use DateTimeImmutable;
+use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\ExpressionLanguage\Expression;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
@@ -17,12 +21,127 @@ use Symfony\Contracts\HttpClient\HttpClientInterface;
 #[OA\Tag(name: 'Daily briefing')]
 final class DailyBriefingController extends BaseApiController
 {
-    public function __construct(private readonly HttpClientInterface $httpClient)
+    public function __construct(
+        private readonly HttpClientInterface $httpClient,
+        private readonly EntityManagerInterface $entityManager,
+    )
     {
     }
 
+    #[Route(methods: ['GET'], path: '', name: 'daily_briefing_list')]
+    #[IsGranted(new Expression("is_granted('view_other_timesheet') and is_granted('view_other_reporting')"))]
+    public function list(Request $request): Response
+    {
+        /** @var DailyBriefingRepository $repository */
+        $repository = $this->entityManager->getRepository(DailyBriefing::class);
+        $limit = max(1, min(100, (int) $request->query->get('limit', 30)));
+        $briefings = $repository->findRecent($limit);
+
+        return new JsonResponse(array_map(fn (DailyBriefing $briefing): array => $this->payload($briefing, false), $briefings));
+    }
+
+    #[Route(methods: ['GET'], path: '/{date}', name: 'daily_briefing_get', requirements: ['date' => '\\d{4}-\\d{2}-\\d{2}'])]
+    #[IsGranted(new Expression("is_granted('view_other_timesheet') and is_granted('view_other_reporting')"))]
+    public function get(string $date): Response
+    {
+        /** @var DailyBriefingRepository $repository */
+        $repository = $this->entityManager->getRepository(DailyBriefing::class);
+        $parsedDate = $this->parseDate($date);
+        if ($parsedDate === null) {
+            return new JsonResponse(['message' => 'The briefing date is invalid.'], Response::HTTP_BAD_REQUEST);
+        }
+        $briefing = $repository->findByDate($parsedDate);
+        if ($briefing === null) {
+            return new JsonResponse(['message' => 'No saved briefing exists for this date.'], Response::HTTP_NOT_FOUND);
+        }
+
+        return new JsonResponse($this->payload($briefing, true));
+    }
+
+    #[Route(methods: ['POST'], path: '', name: 'daily_briefing_save')]
+    #[IsGranted(new Expression("is_granted('view_other_timesheet') and is_granted('view_other_reporting')"))]
+    public function save(Request $request): Response
+    {
+        /** @var DailyBriefingRepository $repository */
+        $repository = $this->entityManager->getRepository(DailyBriefing::class);
+        $payload = json_decode($request->getContent(), true);
+        if (!is_array($payload) || !is_string($payload['date'] ?? null)) {
+            return new JsonResponse(['message' => 'A briefing date is required.'], Response::HTTP_BAD_REQUEST);
+        }
+
+        $date = $this->parseDate($payload['date']);
+        $detailedText = $payload['detailedText'] ?? null;
+        if ($date === null || !is_string($detailedText) || trim($detailedText) === '') {
+            return new JsonResponse(['message' => 'A valid date and detailed briefing text are required.'], Response::HTTP_BAD_REQUEST);
+        }
+        if (strlen($detailedText) > 100000) {
+            return new JsonResponse(['message' => 'The detailed briefing is too long to store.'], Response::HTTP_BAD_REQUEST);
+        }
+
+        $briefing = $repository->findByDate($date) ?? new DailyBriefing($date);
+        $briefing->setDetailedText(trim($detailedText));
+        if (array_key_exists('aiText', $payload)) {
+            if ($payload['aiText'] !== null && !is_string($payload['aiText'])) {
+                return new JsonResponse(['message' => 'The AI briefing must be text or null.'], Response::HTTP_BAD_REQUEST);
+            }
+            $briefing->setAiText($payload['aiText'] === null ? null : trim($payload['aiText']));
+        }
+        if (array_key_exists('aiModel', $payload)) {
+            if ($payload['aiModel'] !== null && !is_string($payload['aiModel'])) {
+                return new JsonResponse(['message' => 'The AI model must be text or null.'], Response::HTTP_BAD_REQUEST);
+            }
+            $briefing->setAiModel($payload['aiModel'] === null ? null : trim($payload['aiModel']));
+        }
+        if (array_key_exists('audioBase64', $payload)) {
+            $audioBase64 = $payload['audioBase64'];
+            if ($audioBase64 !== null && !is_string($audioBase64)) {
+                return new JsonResponse(['message' => 'The audio must be a base64 string or null.'], Response::HTTP_BAD_REQUEST);
+            }
+            $audio = $audioBase64 === null ? null : base64_decode($audioBase64, true);
+            if ($audioBase64 !== null && ($audio === false || strlen($audio) > 20 * 1024 * 1024)) {
+                return new JsonResponse(['message' => 'The recording is invalid or larger than 20 MB.'], Response::HTTP_BAD_REQUEST);
+            }
+            $briefing->setAudioData($audio === false ? null : $audio, is_string($payload['audioMimeType'] ?? null) ? $payload['audioMimeType'] : 'audio/wav');
+        }
+
+        $this->entityManager->persist($briefing);
+        $this->entityManager->flush();
+
+        return new JsonResponse($this->payload($briefing, true), Response::HTTP_OK);
+    }
+
+    #[Route(methods: ['GET'], path: '/{date}/audio', name: 'daily_briefing_audio_saved', requirements: ['date' => '\\d{4}-\\d{2}-\\d{2}'])]
+    #[IsGranted(new Expression("is_granted('view_other_timesheet') and is_granted('view_other_reporting')"))]
+    public function savedAudio(string $date): Response
+    {
+        /** @var DailyBriefingRepository $repository */
+        $repository = $this->entityManager->getRepository(DailyBriefing::class);
+        $parsedDate = $this->parseDate($date);
+        if ($parsedDate === null) {
+            return new JsonResponse(['message' => 'The briefing date is invalid.'], Response::HTTP_BAD_REQUEST);
+        }
+        $briefing = $repository->findByDate($parsedDate);
+        if ($briefing === null) {
+            return new JsonResponse(['message' => 'No saved briefing exists for this date.'], Response::HTTP_NOT_FOUND);
+        }
+
+        $audio = $briefing->getAudioData();
+        if (is_resource($audio)) {
+            $audio = stream_get_contents($audio);
+        }
+        if (!is_string($audio) || $audio === '') {
+            return new JsonResponse(['message' => 'No recording exists for this date.'], Response::HTTP_NOT_FOUND);
+        }
+
+        return new Response($audio, Response::HTTP_OK, [
+            'Content-Type' => $briefing->getAudioMimeType() ?? 'audio/wav',
+            'Content-Disposition' => 'inline; filename="daily-briefing-' . $date . '.wav"',
+            'Cache-Control' => 'no-store',
+        ]);
+    }
+
     /**
-     * Rewrites the briefing script as a natural spoken summary with Google Gemini. Every person stays named; nothing is
+     * Rewrites the briefing script as a detailed owner briefing with Google Gemini. Every person stays named; nothing is
      * invented. Needs GEMINI_API_KEY; GEMINI_MODEL picks the model.
      */
     #[Route(methods: ['POST'], path: '/summary', name: 'daily_briefing_summary')]
@@ -49,19 +168,20 @@ final class DailyBriefingController extends BaseApiController
             return new JsonResponse(['message' => 'GEMINI_MODEL is not a valid model name.'], Response::HTTP_SERVICE_UNAVAILABLE);
         }
 
-        $instructions = 'You turn a daily timesheet report into a short spoken briefing for a manager. '
-            . 'Write plain English sentences meant to be read aloud: no headings, lists, markdown or emoji. '
-            . 'Name every person in the report individually, in the same order; never replace people with counts. '
-            . 'For each person give their total time and what they worked on, merging similar descriptions. '
-            . 'Mention timers still running and late entries. Say who recorded no time. '
-            . 'Use only facts from the report: never invent work, times or names. Keep durations as written. Say dates the way people speak them, e.g. April 3rd, 2026, never as numbers like 03/04/2026.';
+        $instructions = 'You turn a daily timesheet report into a detailed, professional briefing for company owners and managers. '
+            . 'This is not a short summary: preserve the operational detail from the report. '
+            . 'Start with one owner-overview paragraph covering total recorded time, employee coverage, employees with no time, running timers, late entries and top work areas when present. '
+            . 'Then write one separate paragraph for every employee, in the same order as the report. Never combine employees, omit an employee, or replace employee updates with a count. '
+            . 'Each employee paragraph must include the person\'s name, total time, projects, activities, durations, useful descriptions, running timers and late entries when present. Explicitly say when an employee recorded no time. '
+            . 'Use plain English sentences suitable for reading aloud. Do not use markdown, bullet lists, tables or emoji. Keep a blank line between the owner overview and each employee paragraph. '
+            . 'Use only facts from the report: never invent work, times, priorities or names. Keep durations as written. Say dates the way people speak them, e.g. April 3rd, 2026, never as numbers like 03/04/2026.';
 
         $response = $this->httpClient->request('POST', 'https://generativelanguage.googleapis.com/v1beta/models/' . $model . ':generateContent', [
             'headers' => ['x-goog-api-key' => $apiKey],
             'json' => [
                 'systemInstruction' => ['parts' => [['text' => $instructions]]],
                 'contents' => [['role' => 'user', 'parts' => [['text' => $text]]]],
-                'generationConfig' => ['temperature' => 0.3],
+                'generationConfig' => ['temperature' => 0.2, 'maxOutputTokens' => 4096],
             ],
             'timeout' => 120,
         ]);
@@ -152,5 +272,30 @@ final class DailyBriefingController extends BaseApiController
         return 'RIFF' . pack('V', 36 + \strlen($pcm)) . 'WAVE'
             . 'fmt ' . pack('VvvVVvv', 16, 1, $channels, $rate, $byteRate, $channels * $bits / 8, $bits)
             . 'data' . pack('V', \strlen($pcm)) . $pcm;
+    }
+
+    private function parseDate(string $date): ?DateTimeImmutable
+    {
+        $parsed = DateTimeImmutable::createFromFormat('!Y-m-d', $date);
+
+        return $parsed !== false && $parsed->format('Y-m-d') === $date ? $parsed : null;
+    }
+
+    /** @return array<string, mixed> */
+    private function payload(DailyBriefing $briefing, bool $includeText): array
+    {
+        $payload = [
+            'id' => $briefing->getId(),
+            'date' => $briefing->getBriefingDate()->format('Y-m-d'),
+            'updatedAt' => $briefing->getUpdatedAt()->format(DATE_ATOM),
+            'hasAudio' => $briefing->getAudioData() !== null,
+            'aiModel' => $briefing->getAiModel(),
+        ];
+        if ($includeText) {
+            $payload['detailedText'] = $briefing->getDetailedText();
+            $payload['aiText'] = $briefing->getAiText();
+        }
+
+        return $payload;
     }
 }

@@ -50,7 +50,10 @@ services:
       - ../src/Configuration/SystemConfiguration.php:/opt/kimai/src/Configuration/SystemConfiguration.php:ro
       - ../src/DependencyInjection/Configuration.php:/opt/kimai/src/DependencyInjection/Configuration.php:ro
       - ../src/Entity/Timesheet.php:/opt/kimai/src/Entity/Timesheet.php:ro
+      - ../src/Entity/DailyBriefing.php:/opt/kimai/src/Entity/DailyBriefing.php:ro
+      - ../src/Repository/DailyBriefingRepository.php:/opt/kimai/src/Repository/DailyBriefingRepository.php:ro
       - ../migrations/Version20261213100000.php:/opt/kimai/migrations/Version20261213100000.php:ro
+      - ../migrations/Version20261216090000.php:/opt/kimai/migrations/Version20261216090000.php:ro
       # Create each company's Internal default project in the customer API.
       - ../src/API/CustomerController.php:/opt/kimai/src/API/CustomerController.php:ro
       - ../src/API/DailyBriefingController.php:/opt/kimai/src/API/DailyBriefingController.php:ro
