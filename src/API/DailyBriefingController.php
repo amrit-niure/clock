@@ -14,6 +14,7 @@ use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Security\Http\Attribute\IsGranted;
+use Symfony\Contracts\HttpClient\Exception\TransportExceptionInterface;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 
 #[Route(path: '/briefings/daily')]
@@ -209,6 +210,8 @@ final class DailyBriefingController extends BaseApiController
     #[OA\RequestBody(required: true, content: new OA\JsonContent(properties: [new OA\Property(property: 'text', type: 'string', minLength: 1, maxLength: 12000)]))]
     public function audio(Request $request): Response
     {
+        // A detailed owner briefing can take longer than PHP's normal request limit to synthesize.
+        set_time_limit(300);
         $payload = json_decode($request->getContent(), true);
         $text = \is_array($payload) && \is_string($payload['text'] ?? null) ? trim($payload['text']) : '';
 
@@ -230,17 +233,21 @@ final class DailyBriefingController extends BaseApiController
         }
 
         // Google Gemini text-to-speech: answers with raw 16-bit PCM, which is wrapped in a WAV header below
-        $response = $this->httpClient->request('POST', 'https://generativelanguage.googleapis.com/v1beta/models/' . $model . ':generateContent', [
-            'headers' => ['x-goog-api-key' => $apiKey],
-            'json' => [
-                'contents' => [['parts' => [['text' => 'Read this daily briefing aloud in a calm, clear, professional voice: ' . $text]]]],
-                'generationConfig' => [
-                    'responseModalities' => ['AUDIO'],
-                    'speechConfig' => ['voiceConfig' => ['prebuiltVoiceConfig' => ['voiceName' => $voice]]],
+        try {
+            $response = $this->httpClient->request('POST', 'https://generativelanguage.googleapis.com/v1beta/models/' . $model . ':generateContent', [
+                'headers' => ['x-goog-api-key' => $apiKey],
+                'json' => [
+                    'contents' => [['parts' => [['text' => 'Read this daily briefing aloud in a calm, clear, professional voice: ' . $text]]]],
+                    'generationConfig' => [
+                        'responseModalities' => ['AUDIO'],
+                        'speechConfig' => ['voiceConfig' => ['prebuiltVoiceConfig' => ['voiceName' => $voice]]],
+                    ],
                 ],
-            ],
-            'timeout' => 180,
-        ]);
+                'timeout' => 300,
+            ]);
+        } catch (TransportExceptionInterface) {
+            return new JsonResponse(['message' => 'Audio generation timed out. Use Play aloud for immediate browser playback, then try Create recording again later.'], Response::HTTP_GATEWAY_TIMEOUT);
+        }
 
         if ($response->getStatusCode() >= 400) {
             $reason = $response->toArray(false)['error']['message'] ?? null;
@@ -257,7 +264,7 @@ final class DailyBriefingController extends BaseApiController
 
         return new Response($this->wav($pcm, $rate), Response::HTTP_OK, [
             'Content-Type' => 'audio/wav',
-            'Content-Disposition' => 'attachment; filename="daily-briefing.wav"',
+            'Content-Disposition' => 'inline; filename="daily-briefing.wav"',
             'Cache-Control' => 'no-store',
         ]);
     }
