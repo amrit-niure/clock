@@ -23,6 +23,7 @@ services:
   kimai:
     # Same version as this repository (src/Constants.php)
     image: kimai/kimai2:2.74.0
+    entrypoint: ["/bin/bash", "/opt/kimai/teams-entrypoint.sh"]
     depends_on:
       db:
         condition: service_healthy
@@ -34,11 +35,13 @@ services:
       ADMINPASS: ${KIMAI_ADMIN_PASSWORD}
       TRUSTED_PROXIES: 127.0.0.1,172.16.0.0/12
       TZ: Australia/Sydney
+      TEAMS_WORKFLOW_URL: ${TEAMS_WORKFLOW_URL:-}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       GEMINI_MODEL: ${GEMINI_MODEL:-gemini-2.5-flash}
       GEMINI_TTS_MODEL: ${GEMINI_TTS_MODEL:-gemini-2.5-flash-preview-tts}
       GEMINI_TTS_VOICE: ${GEMINI_TTS_VOICE:-Kore}
     volumes:
+      - ./teams-entrypoint.sh:/opt/kimai/teams-entrypoint.sh:ro
       - kimai-data:/opt/kimai/var/data
       # Job4online defaults (timezone, country, currency)
       - ./local.yaml:/opt/kimai/config/packages/local.yaml:ro
